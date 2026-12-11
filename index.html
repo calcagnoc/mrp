@@ -1029,7 +1029,10 @@ function lavModel(K,r){ r=r||R; if(!K||!K.gSum) return null;
   // Regola stampo (6/11/2026, fonti: Dunn cap. 22, Bramble Berry, La Rovere 'Il sapone scientifico'): gel completo = miscela calda + isolamento
   const conCera=cera>=0.3, swirl=cls===0;
   const Tgel=Math.max(Tmin+3,50);                 // per il gel senza cera: versare verso 50 °C (La Rovere 50-55)
-  let oLo=Tmin, oHi= (!conCera&&!swirl)? Math.min(Tgel+2,60) : Tmin+3, lLo=Math.max(25,Tmin-5), lHi=Math.max(Tmin,oHi-3);
+  // revisione 11/12/2026 (l_0076): senza cera le fasce seguono la strada consigliata, non mescolano gel e senza gel
+  let oLo=Tmin, oHi=Tmin+3;
+  if(!conCera&&!swirl&&gelCls>=2){ oLo=Math.max(Tmin,Tgel-2); oHi=Math.min(Tgel+2,60); }
+  let lLo=Math.max(25,oLo-5), lHi=Math.max(oLo,oHi-3);
   if(conCera){ // revisione 11/12/2026 (l_0071): oli 65-67, lisciva 60-62; la miscela appena unita deve restare sopra la soglia dei granuli
     oLo=Tcera+3; oHi=Tcera+5; lLo=Tcera-2; lHi=Tcera;
     const gO=K.gSum||1, gL=(+K.naoh||0)+(+(K.acquaTot??K.acqua)||0), cO=2.0, cL=3.4; // calore specifico J/g·K: oli ~2,0, lisciva ~3,4
