@@ -937,7 +937,7 @@ function procedura(K){
   if(aTrace.length) s.push('A trace leggera aggiungi a mano (30-60 s): '+aTrace.map(a=>a.d.nome.toLowerCase()+' '+fmt(a.g,1)+' g').join(', ')+'. Poi subito in stampo.');
   { let M=null; try{ M=lavModel(K); }catch(e){} if(M) s.push(M.passoStampo); }
   if(R.dest==='mani_inverno') s.push('Taglio a 12-24 h deciso al tatto: nessuna impronta premendo con il pollice, pane ancora sopra 25 °C; a 48 h scheggia.'); else s.push(cera? 'Taglio a 24-30 h con il test del dito (l\'angolo cede appena); guanti; con cera e cacao oltre 48 h sbriciola.' : 'Taglio a 24-48 h (se è stato in frigo, lascialo tornare a temperatura ambiente prima); guanti, lama o filo.');
-  s.push(`Cura: minimo ${rule.settMin} settimane, ottimale ${rule.settOtt}; pronto a −9/−12 % di peso e perdita < 1 % a settimana per due settimane. Controllo del pH con cartina pH-Fix 7,0-14,0 (cod. 92125) sulla soluzione all'1 %: a fine cura 9,5-10,5, fino a 11 nei saponi ricchi di oleico e palmitico.`);
+  s.push(`Cura: minimo ${rule.settMin} settimane, ottimale ${rule.settOtt}; pronto a −${(()=>{ const wf=(K.acquaTot??K.acqua)/K.batch*100; const mn=Math.max(3,Math.round((wf-12)/0.88)), mx=Math.max(mn+2,Math.round((wf-10)/0.90)); return mn+'/−'+mx; })()} % di peso (calcolato dall'acqua di questa ricetta) e perdita < 1 % a settimana per due settimane. Controllo del pH con cartina pH-Fix 7,0-14,0 (cod. 92125) sulla soluzione all'1 %: a fine cura 9,5-10,5, fino a 11 nei saponi ricchi di oleico e palmitico.`);
   return s;
 }
 
