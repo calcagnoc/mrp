@@ -648,7 +648,7 @@ optgroup{font-weight:700;font-style:normal}
       <label>Lotto <input id="lb-lotto"></label>
     </div>
     <div class="row" style="margin-top:6px">
-      <label>Durata <select id="lb-pao"><option value="12M">PAO 12 mesi (simbolo)</option><option value="24M">PAO 24 mesi (simbolo)</option><option value="data">Data di durata minima</option><option value="">Nessuna (dura più di 30 mesi)</option></select></label>
+      <label>Durata <select id="lb-pao"><option value="data">Data di durata minima (sapone che dura 30 mesi o meno)</option><option value="12M">PAO 12 mesi (solo se dura più di 30 mesi)</option><option value="24M">PAO 24 mesi (solo se dura più di 30 mesi)</option></select></label>
       <label id="lb-dm-w" hidden>Da consumarsi entro <input id="lb-dm" type="month"></label>
       <label style="display:flex;flex-direction:row;align-items:center;gap:6px;flex:1 1 100%"><input type="checkbox" id="lb-qr" style="width:auto" checked> QR "Dimmi com'è andata" (scheda di prova con il lotto già compilato)</label>
       <label style="display:flex;flex-direction:row;align-items:center;gap:6px;flex:1 1 100%"><input type="checkbox" id="lb-e" style="width:auto"> simbolo <span class="esym">℮</span> (solo se applichi la Dir. 76/211)</label>
@@ -1309,6 +1309,7 @@ function renderAllergens(K){
   AL.rows.forEach(x=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${esc(x.nome)}${x.gruppo==='2023/1545'?' <span class="hint">(nuovo)</span>':''}</td><td class="n">${fmt(x.g,2)}</td><td class="n">${fmt(x.pct,3)}</td><td>${x.dich?'<b>dichiarare</b>':'<span class="hint">sotto soglia</span>'}</td>`; tb.appendChild(tr); });
   const dich=AL.rows.filter(x=>x.dich).map(x=>x.nome);
   note.innerHTML = `<b>In etichetta, dopo l'INCI:</b> ${esc(dich.join(', ')||'nessun allergene sopra soglia')}.`
+    + (()=>{ const ign=R.oe.map(o=>oeById[o.id]).filter(d=>d&&!Object.keys(d.al||{}).length).map(d=>d.nome); return ign.length? `<br><b style="color:var(--bad)">Elenco incompleto:</b> la composizione di ${esc(ign.join(', '))} non è nota, quindi i suoi allergeni non sono calcolati. Chiedi al fornitore la dichiarazione allergeni e aggiungili prima di stampare l'etichetta.` : ''; })()
     + (AL.listati.length? `<br>Anche l'olio intero è nell'elenco allergeni aggiunto dal Reg. UE 2023/1545: ${esc(AL.listati.map(x=>x.nome).join(', '))} (già nell'INCI con il suo nome).` : '')
     + `<br>Dal 31 luglio 2026 i <b>prodotti nuovi</b> immessi sul mercato UE seguono l'elenco ampliato (≈ 80 allergeni). Valori tipici di letteratura: fa fede il certificato allergeni del lotto che ti dà il fornitore.`; }
 
@@ -2309,7 +2310,7 @@ function inciList(r){ const K=calc(r); const sf=(+r.sf||0)/100; const E={}; cons
   for(const o of K.oils){ const m=INCIO[o.id]||INCIO[ckey(o.id)]; const nm= m? m : null; const gs=o.g*(1-sf), gf=o.g*sf; sapG+=gs;
     if(nm){ add(nm[0], gs*1.03); add(nm[1], gf); } else { add('Sodium '+o.c.nome+' (saponificato)', gs*1.03); add(o.c.nome, gf); warn.push(o.c.nome); } }
   add('Glycerin', sapG*0.1);
-  add('Aqua', K.acquaTot??K.acqua);
+  { const dry=K.batch-(K.acquaTot??K.acqua); add('Aqua', dry*0.11/0.89); } // revisione 11/12/2026 (l_0077): acqua residua a fine cura (~11 % del pane), non quella della colata
   for(const a of K.adds){ if(a.id==='oe'){ if(!(r.oe||[]).length) add('Parfum', a.g); continue; } const n=INCIA[a.id]; if(n) add(n, a.id==='citrico'? a.g*1.34 : a.g); else { add(a.d.nome, a.g); warn.push(a.d.nome); } }
   for(const o of (r.oe||[])){ const d=oeById[o.id]; add(d? d.inci : o.id, r.tot*(+o.pct||0)/100); }
   const list=Object.entries(E).sort((x,y)=>y[1]-x[1]);
@@ -2333,12 +2334,12 @@ function openLabel(b){ if(!b.rForm){ toast('Ricetta non disponibile.'); return; 
   const pes=[...(b.pesate||[])].sort((x,y)=>x.data<y.data?-1:1); const last=pes[pes.length-1]; const w= last? avg(last.pesi) : (b.pesiTaglio&&b.pesiTaglio.length? avg(b.pesiTaglio)*0.895 : NaN);
   $('#lb-peso').value= isNaN(w)? '' : Math.floor(w*0.95/5)*5;
   $('#lb-lotto').value=lotCode(b);
-  try{ const s=JSON.parse(localStorage.getItem(LSL)||'{}'); if(s.resp&&!$('#lb-resp').value) $('#lb-resp').value=s.resp; if(s.pao!=null) $('#lb-pao').value=s.pao; $('#lb-e').checked=!!s.e; }catch(e){}
+  try{ const s=JSON.parse(localStorage.getItem(LSL)||'{}'); if(s.resp&&!$('#lb-resp').value) $('#lb-resp').value=s.resp; if(s.pao) $('#lb-pao').value=s.pao; if(!$('#lb-pao').value) $('#lb-pao').value='data'; $('#lb-e').checked=!!s.e; }catch(e){}
   { const d=new Date((b.dataColata||todayISO())+'T12:00:00'); d.setMonth(d.getMonth()+24); $('#lb-dm').value=d.toISOString().slice(0,7); }
   const notes=[]; if(!last) notes.push('Peso netto stimato: alla prima pesata MRP SOAP propone il peso reale meno il 5 % (il sapone continua a calare).'); else notes.push(`Peso netto proposto: ultima pesata (${fmt(w,1)} g) meno il 5 %, arrotondato per difetto.`);
   if(I.parfum) notes.push('Contiene un profumo (Parfum) di composizione non nota: aggiungi gli allergeni dalla scheda del fornitore.');
   if(I.warn.length) notes.push('Senza nome INCI nel catalogo: '+I.warn.join(', ')+'. Controllali prima di stampare.');
-  notes.push("INCI in ordine di peso al momento dell'aggiunta (art. 19 Reg. 1223/2009): sali di sapone stimati, acqua intera, glicerina, superfat, additivi; sotto l'1 % l'ordine è libero. Il PAO è facoltativo se il sapone dura più di 30 mesi. Per la vendita servono anche valutazione di sicurezza e notifica CPNP.");
+  notes.push("INCI in ordine di peso al momento dell'aggiunta (art. 19 Reg. 1223/2009): sali di sapone stimati, acqua residua a fine cura (~11 %), glicerina, superfat, additivi; sotto l'1 % l'ordine è libero. Se il sapone dura 30 mesi o meno serve la data di durata minima; oltre i 30 mesi serve il PAO (art. 19, par. 1, lett. c). Per la vendita servono anche valutazione di sicurezza e notifica CPNP.");
   $('#lb-note').innerHTML=notes.map(esc).join('<br>');
   renderLabel(); $('#lab-ov').hidden=false; window.scrollTo(0,0); }
 ['lb-nome','lb-peso','lb-lotto','lb-resp','lb-pao','lb-dm','lb-e','lb-qr'].forEach(id=>{ $('#'+id).addEventListener('input',renderLabel); $('#'+id).addEventListener('change',renderLabel); });
