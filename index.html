@@ -854,6 +854,12 @@ function mainSource(k,src){ const s=(src[k]||[]).sort((a,b)=>b[1]-a[1])[0]; retu
 
 // ---------- rules ----------
 function grade(v,[g1,g2,y1,y2]){ if(v>=g1&&v<=g2) return 'ok'; if(v>=y1&&v<=y2) return 'warn'; return 'bad'; }
+// revisione 11/12/2026 (l_0073): dati di testata impossibili o pericolosi bloccano foglio di pesata e avvio batch
+function bloccoSicurezza(r){ r=r||R; const e=[];
+  if(!(+r.sf>0)) e.push('superfat a zero, negativo o vuoto: la soda non avrebbe margine e il sapone sarebbe caustico');
+  if(!(+r.pur>=85&&+r.pur<=100)) e.push(`purezza della soda ${r.pur||'vuota'}: va scritta in percentuale, tra 85 e 100 (es. 99)`);
+  if(!(+r.conc>=25&&+r.conc<=38)) e.push(`lisciva al ${r.conc||'?'} %: fuori dal campo 25-38 % (linea 28-30 %)`);
+  return e; }
 function semaforo(K){
   const rule=RULES[R.dest], out=[];
   const push=(cls,t,val,m)=>out.push({cls,t,val,m});
@@ -873,7 +879,10 @@ function semaforo(K){
     const cls=grade(v,rng); push(cls,t,fmt(v)+' %', cls==='ok'? `Fascia ${rng[0]}-${rng[1]} %.` : msg(v)); }
   // superfat
   const sfr=rule.sfRange; const sfEff=R.sf + (K.sapAdd? K.sapAdd/K.gSum*100:0) + (R.pur<100? (100-R.pur)*0: 0);
-  push(R.sf>=sfr[0]&&R.sf<=sfr[1]?'ok':'warn','Superfat', fmt(R.sf)+' %', `Consigliato ${sfr[0]}-${sfr[1]} % per ${rule.label.toLowerCase()}.`+(K.sapAdd?` Gli estratti saponificabili aggiungono ~${fmt(K.sapAdd/K.gSum*100)} punti.`:'')+(R.oli.find(o=>o.id.startsWith('karit'))?' Il karité porta ~2 % di insaponificabile che si somma.':''));
+  push(!(R.sf>0)?'bad':R.sf>=sfr[0]&&R.sf<=sfr[1]?'ok':'warn','Superfat', fmt(R.sf)+' %', (!(R.sf>0)?'Superfat a zero o negativo: soda in eccesso, sapone caustico. Foglio di pesata e avvio batch bloccati. ':'')+`Consigliato ${sfr[0]}-${sfr[1]} % per ${rule.label.toLowerCase()}.`+(K.sapAdd?` Gli estratti saponificabili aggiungono ~${fmt(K.sapAdd/K.gSum*100)} punti.`:'')+(R.oli.find(o=>o.id.startsWith('karit'))?' Il karité porta ~2 % di insaponificabile che si somma.':''));
+  if(!(R.pur>=85&&R.pur<=100)) push('bad','Purezza NaOH', (R.pur||'?')+' %', 'Fuori scala: scrivi la percentuale tra 85 e 100 (es. 99, non 0,99). Foglio di pesata e avvio batch bloccati.');
+  if(!(R.conc>=25&&R.conc<=38)) push('bad','Lisciva', (R.conc||'?')+' %', 'Fuori dal campo 25-38 %: concentrazione impossibile o pericolosa. Foglio di pesata e avvio batch bloccati.');
+  else if(!(R.conc>=28&&R.conc<=30)) push('warn','Lisciva', R.conc+' %', 'Regola della linea 28-30 %: 25 % solo per lavorazioni lente, 33 % solo come prova su corpo o mani, 38 % riservato all\'Aleppo.');
   // ricino cap
   const ric=R.oli.find(o=>o.id==='ricino'); if(ric&&ric.pct>12) push('bad','Ricino',fmt(ric.pct)+' %','Oltre il 12 % il pane è gommoso e appiccicoso; 9-11 % è il massimo pratico.');
   // cocco in mani
@@ -1583,7 +1592,7 @@ function fRiassunto(){ if(!FST) return null; const K=calc(); const L={};
   if(FST.ctrl&&Object.values(FST.ctrl).some(v=>v)) L.ctrl={...FST.ctrl};
   const vuoto=!Object.keys(pesi).length&&!L.ctrl&&L.oli==null&&L.lisc==null&&L.minTrace==null&&!L.cuore.length; return vuoto? null : L; }
 let dlNs=null; (async()=>{ try{ dlNs=await claude.use('downloads'); }catch(e){ dlNs=null; } if(dlNs) $('#sh-dl').hidden=false; })();
-$('#btn-sheet').onclick=()=>{ if(!calc().gSum){ toast('Aggiungi gli oli.'); return; } fLoad(); $('#sheet').innerHTML=foglio(); fWire(); $('#sheet-ov').hidden=false; window.scrollTo(0,0); };
+$('#btn-sheet').onclick=()=>{ if(!calc().gSum){ toast('Aggiungi gli oli.'); return; } { const bl=bloccoSicurezza(); if(bl.length){ toast('Foglio bloccato: '+bl.join('; ')+'.'); return; } } fLoad(); $('#sheet').innerHTML=foglio(); fWire(); $('#sheet-ov').hidden=false; window.scrollTo(0,0); };
 $('#sh-close').onclick=()=>{ $('#sheet-ov').hidden=true; };
 $('#sh-print').onclick=()=>{ try{ window.print(); }catch(e){ toast('Stampa non disponibile qui: usa Scarica.'); } };
 $('#sh-dl').onclick=async()=>{ if(!dlNs) return; const css=[...document.styleSheets].map(s=>{ try{ return [...s.cssRules].map(r=>r.cssText).filter(t=>t.includes('.sheet')||t.startsWith(':root')).join('\n'); }catch(e){ return ''; } }).join('\n');
@@ -1605,7 +1614,7 @@ function regPayload(){ const K=calc(), rule=RULES[R.dest]; const blend=(R.oe||[]
 function cardFor(r){ const save=R; R=r; try{ return regPayload().ricettaDati; } finally{ R=save; } }
 const snapR=r=>JSON.parse(JSON.stringify({pani:r.pani||10,nome:r.nome,dest:r.dest,tot:r.tot,sf:r.sf,pur:r.pur,conc:r.conc,oli:r.oli.map(o=>({id:o.id,pct:+o.pct||0})),add:r.add.map(a=>({id:a.id,pct:+a.pct||0})),oe:(r.oe||[]).map(o=>({id:o.id,pct:+o.pct||0}))}));
 const todayISO=()=>{ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
-$('#btn-reg').onclick=()=>{ if(!calc().gSum){ toast('Aggiungi gli oli.'); return; } if(EDIT_BATCH){ toast('Stai correggendo un batch: salva o annulla prima.'); return; }
+$('#btn-reg').onclick=()=>{ if(!calc().gSum){ toast('Aggiungi gli oli.'); return; } { const bl=bloccoSicurezza(); if(bl.length){ toast('Batch bloccato: '+bl.join('; ')+'.'); return; } } if(EDIT_BATCH){ toast('Stai correggendo un batch: salva o annulla prima.'); return; }
   $('#ab-nome').value=R.nome||''; $('#ab-data').value=todayISO(); $('#ab-note').value=''; { fLoad(); $('#sheet').innerHTML=foglio(); const L=fRiassunto(); const hl=$('#ab-lav'); if(hl){ hl.hidden=!L; hl.textContent= L? 'Dal foglio di pesata: '+lavTxt(L) : ''; } } $('#reg-ov').hidden=false; window.scrollTo(0,0); };
 $('#reg-close').onclick=()=>{ $('#reg-ov').hidden=true; };
 $('#sh-reg').onclick=()=>{ $('#sheet-ov').hidden=true; $('#btn-reg').click(); if(FST&&FST.meta&&FST.meta.data) $('#ab-data').value=FST.meta.data; const L=fRiassunto(); const hl=$('#ab-lav'); if(hl){ hl.hidden=!L; hl.textContent= L? 'Dal foglio di pesata: '+lavTxt(L) : ''; } };
