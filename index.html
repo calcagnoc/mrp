@@ -1014,7 +1014,7 @@ function lavModel(K,r){ r=r||R; if(!K||!K.gSum) return null;
   else if(G>=LAVP.gel.parz){ gelCls=2; gel='Gel completo: cassetta chiusa con coperchio (la massa supera i 60-70 °C del gel, come nei batch con cera del 31/10).'; }
   else if(G>=LAVP.gel.improb){ gelCls=1; gel='Gel a rischio parziale: non lasciarlo al caso. Per il gel completo: cassetta chiusa con una coperta sopra, oppure stampo nel forno scaldato a 50 °C e spento. Altrimenti niente gel (sotto).'; }
   else { gelCls=0; gel='Gel improbabile in cassetta: la massa non arriva ai 60-70 °C del gel (Dunn: versata a 40 °C sale solo a ~52 °C). Consigliato niente gel (sotto); se vuoi il gel, stampo nel forno scaldato a 50 °C e spento.'; }
-  const nogel=(gelCls<=1?'Consigliato — ':'')+(Tmin<=45? 'Senza gel: frigo ~24 h subito dopo il versamento (colori più chiari, niente anello).' : 'Senza gel: freezer 3-4 h e poi frigo (a questa temperatura il solo frigo non basta).');
+  const nogel=(gelCls<=1?'Consigliato — ':'')+'Senza gel: stampo nella cassetta senza coperchio, coperto con pellicola, subito in freezer 3-4 h e poi in frigo fino al giorno dopo (colori più chiari, niente anello; regola stampo 6/11).';
   // Regola stampo (6/11/2026, fonti: Dunn cap. 22, Bramble Berry, La Rovere 'Il sapone scientifico'): gel completo = miscela calda + isolamento
   const conCera=cera>=0.3, swirl=cls===0;
   const Tgel=Math.max(Tmin+3,50);                 // per il gel senza cera: versare verso 50 °C (La Rovere 50-55)
@@ -1026,6 +1026,7 @@ function lavModel(K,r){ r=r||R; if(!K||!K.gSum) return null;
   if(conCera) passoStampo= gelCls>=3? 'Stampo — cassetta chiusa, ma con il coperchio socchiuso di 1 cm per le prime 3 ore, senza coperte. Controlla la temperatura ogni 20-30 minuti: se supera 85 °C o compare una crepa, togli il coperchio. Sformi dopo 24 ore.'
                                     : 'Stampo — cassetta chiusa con il coperchio, 24 ore: con la cera versi caldo e il sapone va in gel completo da solo. Non lasciarlo scoperto.';
   else if(swirl) passoStampo=`Stampo — per uno swirl versa freddo (${Tmin}-${Tmin+3} °C) e scegli senza gel: ${freddo}. Se invece non fai lo swirl e vuoi il gel: versa verso i ${Tgel} °C e ${caldo}. Mai cassetta aperta all'aria: gel a metà, anello scuro.`;
+  else if(gelCls<=1) passoStampo=`Stampo — senza gel (consigliato: a questa temperatura il gel non parte da solo): ${freddo}. Se invece vuoi il gel: versa verso i ${Tgel} °C e ${caldo}${gelCls===0?', oppure metti lo stampo nel forno scaldato a 50 °C e spento':''}. Mai cassetta aperta all'aria: gel a metà, anello scuro.`;
   else passoStampo=`Stampo — con gel (consigliato): versa verso i ${Tgel} °C, ${caldo}. Senza gel (colori più chiari): ${freddo}. Mai cassetta aperta all'aria: gel a metà, anello scuro.`;
 
   const tipo= Tcera&&Tcera>=Tfat? 'cera' : sumK>=12? 'burri' : 'base';
