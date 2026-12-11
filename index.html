@@ -1889,13 +1889,21 @@ function lotCode(b){ const d=(b.dataColata||todayISO()); const base='L'+d.replac
 function fbLink(b){ const nm=(b.nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,''); return FB_URL+'#'+lotCode(b)+(nm?'-'+nm:''); }
 function batchByLot(code){ code=(code||'').toUpperCase().trim(); return BATCHES.find(b=>lotCode(b)===code)||null; }
 function stimaPronto(b){ const A=analyse(b); if(!A.rows.length||!(A.w0>0)) return null; const base=(b.rifilato&&b.rifilato.data)||b.dataTaglio; if(!base) return null;
-  const Lmax=A.max+1; const pts=A.rows.map(r=>({t:Math.max(1,ddays(base,r.data)), L:r.loss})).filter(p=>p.L>0&&p.L<Lmax);
-  if(!pts.length) return {giorniFascia:0, dataFascia:base, n:A.rows.length, raggiunta:A.loss>=A.min};
-  const tau=pts.reduce((s,p)=>s+p.t/-Math.log(1-p.L/Lmax),0)/pts.length; const tF=Math.ceil(-tau*Math.log(1-A.min/Lmax));
-  const add=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
-  const dataFascia=add(base,tF); const t=b.dataTaglio||b.dataColata; const x=new Date(t+'T12:00:00'); x.setDate(x.getDate()+Math.round((b.settMin??6)*7)); const dataMin=x.toISOString().slice(0,10);
-  return {tau, giorniFascia:tF, dataFascia, dataMin, dataPronto: dataFascia>dataMin? dataFascia : dataMin, n:pts.length, raggiunta:A.loss>=A.min, ultima:A.rows[A.rows.length-1].data}; }
-function stimaLine(b){ const S=stimaPronto(b); if(!S||!S.dataFascia) return ''; if(S.raggiunta) return `<div class="bt-meta" style="margin-top:2px">Stima dalle pesate: perdita nella fascia già raggiunta${S.dataPronto>todayISO()?`; pronto dal <b>${fmtD(S.dataPronto)}</b> per le settimane minime`:`: <b>pronto</b> (conferma con il calo &lt; 1 %/settimana)`}.</div>`; return `<div class="bt-meta" style="margin-top:2px">Stima dalle pesate (${S.n===1?'1 pesata: indicativa':S.n+' pesate'}): entra nella fascia verso il <b>${fmtD(S.dataFascia)}</b> · utilizzabile dal <b>${fmtD(S.dataPronto)}</b>${S.dataPronto!==S.dataFascia?' <span class="hint">(decide il tempo minimo di cura)':' <span class="hint">(decide l\'asciugatura)'}</span>. Si aggiorna a ogni pesata.</div>`; }
+  // revisione 11/12/2026 (l_0072): dopo i primi giorni rapidi le pesate scendono in linea retta (~1 %/settimana).
+  // Retta (minimi quadrati) sulle ultime 3 pesate, esclusa la prima se ce ne sono almeno 3: dà una data "non prima del".
+  const pts=A.rows.map(r=>({t:ddays(base,r.data), L:r.loss}));
+  const use= pts.length>=4? pts.slice(-3) : pts.length===3? pts.slice(1) : pts.length===2? pts : [{t:0,L:0},pts[0]];
+  const n=use.length, mt=use.reduce((s,p)=>s+p.t,0)/n, mL=use.reduce((s,p)=>s+p.L,0)/n;
+  const sxx=use.reduce((s,p)=>s+(p.t-mt)**2,0); let slope= sxx>0? use.reduce((s,p)=>s+(p.t-mt)*(p.L-mL),0)/sxx : 0; // % al giorno
+  if(pts.length===1) slope=Math.min(slope,0.2); // con una sola pesata c'è dentro la fase rapida dei primi giorni: al massimo 1,4 %/settimana
+  const add=(d,k)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+k); return x.toISOString().slice(0,10); };
+  const ultima=A.rows[A.rows.length-1].data, raggiunta=A.loss>=A.min;
+  const t=b.dataTaglio||b.dataColata; const sm=+(b.settMin??((b.rForm&&RULES[b.rForm.dest]||{}).settMin)??6); const dataMin=add(t,Math.round(sm*7));
+  if(raggiunta) return {slope, dataFascia:ultima, dataMin, dataPronto: ultima>dataMin? ultima : dataMin, n:pts.length, raggiunta, ultima};
+  if(!(slope>0.01)) return {slope, dataFascia:null, dataMin, dataPronto:null, n:pts.length, raggiunta, ultima, ferma:true};
+  const gF=Math.ceil((A.min-A.loss)/slope); const dataFascia=add(ultima,gF);
+  return {slope, giorniFascia:gF, dataFascia, dataMin, dataPronto: dataFascia>dataMin? dataFascia : dataMin, n:pts.length, raggiunta, ultima}; }
+function stimaLine(b){ const S=stimaPronto(b); if(!S) return ''; if(S.ferma) return `<div class="bt-meta" style="margin-top:2px">Stima dalle pesate: il peso non scende più ma il pane è sotto la fascia. Se la stanza è umida (sopra il 60 %), spostalo in un posto più asciutto.</div>`; if(S.raggiunta) return `<div class="bt-meta" style="margin-top:2px">Stima dalle pesate: perdita nella fascia già raggiunta${S.dataPronto>todayISO()?`; pronto dal <b>${fmtD(S.dataPronto)}</b> per le settimane minime`:`: <b>pronto</b> (conferma con il calo &lt; 1 %/settimana)`}.</div>`; return `<div class="bt-meta" style="margin-top:2px">Stima dalle pesate (${S.n===1?'1 pesata: indicativa':'retta sulle ultime pesate, '+fmt(S.slope*7,1)+' %/settimana'}): entra nella fascia <b>non prima del ${fmtD(S.dataFascia)}</b> · utilizzabile dal <b>${fmtD(S.dataPronto)}</b>${S.dataPronto!==S.dataFascia?' <span class="hint">(decide il tempo minimo di cura)':' <span class="hint">(decide l\'asciugatura)'}</span>. Si aggiorna a ogni pesata.</div>`; }
 function readyLine(b){ const t=b.dataTaglio||b.dataColata; if(!t||t.length<10) return ''; const rule=(b.rForm&&RULES[b.rForm.dest])||{}; const mn=+(b.settMin??rule.settMin??6);
   const ott=String(rule.settOtt||'').split('-').map(Number).filter(x=>x>0); const add=w=>{ const d=new Date(t+'T12:00:00'); d.setDate(d.getDate()+Math.round(w*7)); return d.toISOString().slice(0,10); };
   const o= ott.length? (ott.length>1? fmtD(add(ott[0]))+' – '+fmtD(add(ott[1])) : fmtD(add(ott[0]))) : '';
